@@ -7,7 +7,10 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import de.sprachki.core.Analyzer
 import de.sprachki.core.ClaudeAnalyzer
+import de.sprachki.core.AssemblyAiTranscriber
 import de.sprachki.core.GeminiAnalyzer
+import de.sprachki.core.GeminiTranscriber
+import de.sprachki.core.Transcriber
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +20,13 @@ enum class AiProvider(val label: String) {
     GEMINI("Gemini (Google)"),
 }
 
+enum class TranscriptionProvider(val label: String) {
+    ASSEMBLYAI("AssemblyAI"),
+    GEMINI("Gemini (Google)"),
+}
+
 data class Settings(
+    val transcriptionProvider: TranscriptionProvider = TranscriptionProvider.ASSEMBLYAI,
     val assemblyAiKey: String = "",
     val provider: AiProvider = AiProvider.CLAUDE,
     val anthropicKey: String = "",
@@ -33,7 +42,19 @@ data class Settings(
             AiProvider.GEMINI -> geminiKey
         }
 
-    val isComplete: Boolean get() = assemblyAiKey.isNotBlank() && providerKey.isNotBlank()
+    private val transcriptionKey: String
+        get() = when (transcriptionProvider) {
+            TranscriptionProvider.ASSEMBLYAI -> assemblyAiKey
+            TranscriptionProvider.GEMINI -> geminiKey
+        }
+
+    val isComplete: Boolean get() = transcriptionKey.isNotBlank() && providerKey.isNotBlank()
+
+    /** Erstellt den Speech-to-Text-Dienst. */
+    fun createTranscriber(): Transcriber = when (transcriptionProvider) {
+        TranscriptionProvider.ASSEMBLYAI -> AssemblyAiTranscriber(assemblyAiKey, euRegion = euRegion)
+        TranscriptionProvider.GEMINI -> GeminiTranscriber(geminiKey, geminiModel)
+    }
 
     /** Erstellt den Auswerter für den gewählten KI-Anbieter. */
     fun createAnalyzer(): Analyzer = when (provider) {
@@ -66,6 +87,7 @@ class SettingsStore(context: Context) {
             putBoolean(KEY_AUTO, settings.autoProcess)
             putString(KEY_MODEL, settings.claudeModel.trim())
             putString(KEY_PROVIDER, settings.provider.name)
+            putString(KEY_TRANSCRIPTION, settings.transcriptionProvider.name)
             putString(KEY_GEMINI, settings.geminiKey.trim())
             putString(KEY_GEMINI_MODEL, settings.geminiModel.trim())
         }
@@ -79,6 +101,9 @@ class SettingsStore(context: Context) {
         autoProcess = prefs.getBoolean(KEY_AUTO, true),
         claudeModel = prefs.getString(KEY_MODEL, null)?.takeIf { it.isNotBlank() }
             ?: ClaudeAnalyzer.DEFAULT_MODEL,
+        transcriptionProvider = prefs.getString(KEY_TRANSCRIPTION, null)
+            ?.let { name -> TranscriptionProvider.entries.firstOrNull { it.name == name } }
+            ?: TranscriptionProvider.ASSEMBLYAI,
         provider = prefs.getString(KEY_PROVIDER, null)
             ?.let { name -> AiProvider.entries.firstOrNull { it.name == name } }
             ?: AiProvider.CLAUDE,
@@ -94,6 +119,7 @@ class SettingsStore(context: Context) {
         const val KEY_AUTO = "auto_process"
         const val KEY_MODEL = "claude_model"
         const val KEY_PROVIDER = "ai_provider"
+        const val KEY_TRANSCRIPTION = "transcription_provider"
         const val KEY_GEMINI = "gemini_key"
         const val KEY_GEMINI_MODEL = "gemini_model"
     }

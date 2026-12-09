@@ -117,7 +117,7 @@ class RecordingService : Service() {
     }
 
     private fun startRecorder(device: AudioDeviceInfo?) {
-        val file = File(app.repository.recordingsDir, "aufnahme_${fileStamp()}.m4a")
+        val file = File(app.repository.recordingsDir, "aufnahme_${fileStamp()}.aac")
         val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(this)
         } else {
@@ -128,7 +128,8 @@ class RecordingService : Service() {
             setAudioSource(
                 if (input.isBluetooth) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.MIC,
             )
-            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            // ADTS-AAC wird von AssemblyAI und Gemini direkt verstanden.
+            setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
             setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             setAudioChannels(1)
             setAudioSamplingRate(if (input.isBluetooth) 16_000 else 44_100)

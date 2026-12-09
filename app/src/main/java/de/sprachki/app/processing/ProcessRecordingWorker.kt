@@ -12,7 +12,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.sprachki.app.SprachkiApp
 import de.sprachki.app.data.ProcessingStatus
-import de.sprachki.core.AssemblyAiTranscriber
 import de.sprachki.core.Transcript
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -35,8 +34,8 @@ class ProcessRecordingWorker(context: Context, params: WorkerParameters) : Corou
         return try {
             // Ein vorhandenes Transkript wird wiederverwendet, dann wird nur neu ausgewertet.
             val dialog = recording.transcript ?: run {
-                repo.setStatus(id, ProcessingStatus.TRANSCRIBING, "Wird transkribiert")
-                val transcriber = AssemblyAiTranscriber(settings.assemblyAiKey, euRegion = settings.euRegion)
+                repo.setStatus(id, ProcessingStatus.TRANSCRIBING, "${settings.transcriptionProvider.label} transkribiert")
+                val transcriber = settings.createTranscriber()
                 val transcript = transcriber.transcribe(File(recording.filePath))
                 transcript.toDialog().also { text ->
                     repo.update(repo.get(id)!!.copy(transcript = text))

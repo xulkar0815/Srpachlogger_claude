@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import de.sprachki.app.SprachkiApp
 import de.sprachki.app.settings.AiProvider
+import de.sprachki.app.settings.TranscriptionProvider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,25 +62,30 @@ fun SettingsScreen(app: SprachkiApp, onBack: () -> Unit) {
                 "Die Schlüssel werden verschlüsselt nur auf diesem Gerät gespeichert.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedTextField(
-                value = draft.assemblyAiKey,
-                onValueChange = { draft = draft.copy(assemblyAiKey = it) },
-                label = { Text("AssemblyAI API-Schlüssel") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("KI für die Auswertung", style = MaterialTheme.typography.titleSmall)
-            AiProvider.entries.forEach { provider ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = draft.provider == provider, onClick = { draft = draft.copy(provider = provider) }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = draft.provider == provider, onClick = { draft = draft.copy(provider = provider) })
-                    Text(provider.label)
+            Text("Transkription", style = MaterialTheme.typography.titleSmall)
+            TranscriptionProvider.entries.forEach { option ->
+                ChoiceRow(option.label, draft.transcriptionProvider == option) {
+                    draft = draft.copy(transcriptionProvider = option)
                 }
+            }
+            if (draft.transcriptionProvider == TranscriptionProvider.ASSEMBLYAI) {
+                OutlinedTextField(
+                    value = draft.assemblyAiKey,
+                    onValueChange = { draft = draft.copy(assemblyAiKey = it) },
+                    label = { Text("AssemblyAI API-Schlüssel") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SwitchRow(
+                    "Transkription in der EU (AssemblyAI EU-Region)",
+                    draft.euRegion,
+                ) { draft = draft.copy(euRegion = it) }
+            }
+
+            Text("KI für die Auswertung", style = MaterialTheme.typography.titleSmall)
+            AiProvider.entries.forEach { option ->
+                ChoiceRow(option.label, draft.provider == option) { draft = draft.copy(provider = option) }
             }
 
             when (draft.provider) {
@@ -100,34 +106,33 @@ fun SettingsScreen(app: SprachkiApp, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                AiProvider.GEMINI -> {
-                    OutlinedTextField(
-                        value = draft.geminiKey,
-                        onValueChange = { draft = draft.copy(geminiKey = it) },
-                        label = { Text("Gemini API-Schlüssel (Google AI Studio)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = draft.geminiModel,
-                        onValueChange = { draft = draft.copy(geminiModel = it) },
-                        label = { Text("Gemini-Modell") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        "Den kostenlosen Schlüssel gibt es unter aistudio.google.com → Get API key. " +
-                            "Der Gratis-Tarif hat ein Tageslimit an Anfragen.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                AiProvider.GEMINI -> Unit
             }
 
-            SwitchRow(
-                "Transkription in der EU (AssemblyAI EU-Region)",
-                draft.euRegion,
-            ) { draft = draft.copy(euRegion = it) }
+            if (draft.provider == AiProvider.GEMINI || draft.transcriptionProvider == TranscriptionProvider.GEMINI) {
+                Text("Google Gemini", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    value = draft.geminiKey,
+                    onValueChange = { draft = draft.copy(geminiKey = it) },
+                    label = { Text("Gemini API-Schlüssel (Google AI Studio)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = draft.geminiModel,
+                    onValueChange = { draft = draft.copy(geminiModel = it) },
+                    label = { Text("Gemini-Modell") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Den kostenlosen Schlüssel gibt es unter aistudio.google.com → Get API key. " +
+                        "Der Gratis-Tarif hat ein Tageslimit an Anfragen.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
             SwitchRow(
                 "Nach jeder Aufnahme automatisch auswerten",
                 draft.autoProcess,
@@ -149,5 +154,18 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(label)
     }
 }
