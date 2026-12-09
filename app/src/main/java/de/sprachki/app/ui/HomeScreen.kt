@@ -58,6 +58,7 @@ import de.sprachki.app.data.Recording
 import de.sprachki.app.recording.AudioInput
 import de.sprachki.app.recording.AudioInputs
 import de.sprachki.app.recording.LiveSession
+import de.sprachki.app.update.Updater
 import de.sprachki.app.recording.RecorderState
 import de.sprachki.app.recording.RecordingService
 import kotlinx.coroutines.delay
@@ -74,6 +75,8 @@ fun HomeScreen(app: SprachkiApp, onOpenRecording: (Long) -> Unit, onOpenSettings
     val recorderState by RecordingService.state.collectAsState()
     val settings by app.settings.settings.collectAsState()
     val liveState by LiveSession.state.collectAsState()
+
+    LaunchedEffect(Unit) { Updater.check() }
 
     var inputs by remember { mutableStateOf(AudioInputs.list(context)) }
     var selected by remember { mutableStateOf(AudioInputs.PHONE) }
@@ -114,6 +117,8 @@ fun HomeScreen(app: SprachkiApp, onOpenRecording: (Long) -> Unit, onOpenSettings
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
         ) {
+            UpdateBanner()
+
             if (!settings.isComplete) {
                 Card(Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable(onClick = onOpenSettings)) {
                     Text(

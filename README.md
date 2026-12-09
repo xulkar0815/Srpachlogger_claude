@@ -31,6 +31,9 @@ Voraussetzung: Android Studio (oder JDK 17 + Android SDK).
 ./gradlew :app:assembleDebug  # APK unter app/build/outputs/apk/debug/
 ```
 
+Jeder Push auf `main` veröffentlicht eine signierte APK als GitHub Release. Die App prüft beim Start auf eine
+neuere Version und bietet das Update an (Einstellungen → „Nach Updates suchen“).
+
 Jeder Push baut außerdem per GitHub Actions eine Debug-APK, die unter „Actions“ → Lauf → „Artifacts“ heruntergeladen werden kann.
 
 ## Einrichtung in der App

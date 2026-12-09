@@ -6,9 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,3 +34,42 @@ jobs:
         with:
           name: sprachki-mikro-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      # Ab hier nur auf main: signierte Release-APK bauen und als GitHub Release veröffentlichen.
+      # Der Updater in der App lädt die neueste Release-APK.
+      - name: Signaturschlüssel bereitstellen
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "file=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+            echo "::add-mask::$KEYSTORE_PASSWORD_SECRET"
+            echo "password=$KEYSTORE_PASSWORD_SECRET" >> "$GITHUB_OUTPUT"
+          elif [ -f signing/sprachki-release.jks ]; then
+            echo "file=$GITHUB_WORKSPACE/signing/sprachki-release.jks" >> "$GITHUB_OUTPUT"
+            echo "password=$(cat signing/password.txt)" >> "$GITHUB_OUTPUT"
+          else
+            echo "Kein Signaturschlüssel vorhanden, Release wird übersprungen."
+          fi
+
+      - name: Release-APK bauen
+        if: steps.keystore.outputs.file != ''
+        env:
+          SIGNING_STORE_FILE: ${{ steps.keystore.outputs.file }}
+          SIGNING_STORE_PASSWORD: ${{ steps.keystore.outputs.password }}
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: GitHub Release veröffentlichen
+        if: steps.keystore.outputs.file != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "sprachki-mikro-${VERSION_CODE}.apk"
+          gh release create "v${VERSION_CODE}" "sprachki-mikro-${VERSION_CODE}.apk" \
+            --title "Version 0.1.${VERSION_CODE}" \
+            --notes "$(git log -1 --pretty=%B)" \
+            --target "${GITHUB_SHA}"

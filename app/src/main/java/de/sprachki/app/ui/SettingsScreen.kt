@@ -31,7 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import de.sprachki.app.BuildConfig
 import de.sprachki.app.SprachkiApp
+import de.sprachki.app.update.Updater
+import kotlinx.coroutines.launch
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
 import de.sprachki.app.settings.AiProvider
 import de.sprachki.app.settings.TranscriptionProvider
 
@@ -39,6 +44,7 @@ import de.sprachki.app.settings.TranscriptionProvider
 @Composable
 fun SettingsScreen(app: SprachkiApp, onBack: () -> Unit) {
     var draft by remember { mutableStateOf(app.settings.current) }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -137,6 +143,12 @@ fun SettingsScreen(app: SprachkiApp, onBack: () -> Unit) {
                 "Nach jeder Aufnahme automatisch auswerten",
                 draft.autoProcess,
             ) { draft = draft.copy(autoProcess = it) }
+
+            UpdateBanner()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("App-Version ${BuildConfig.VERSION_NAME}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { scope.launch { Updater.check(reportErrors = true) } }) { Text("Nach Updates suchen") }
+            }
 
             Button(
                 onClick = {

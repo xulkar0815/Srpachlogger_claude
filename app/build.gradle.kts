@@ -13,12 +13,28 @@ android {
         applicationId = "de.sprachki.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // In GitHub Actions ist VERSION_CODE die fortlaufende Laufnummer; daran erkennt der Updater neue Versionen.
+        val ciVersion = System.getenv("VERSION_CODE")?.toIntOrNull()
+        versionCode = ciVersion ?: 1
+        versionName = "0.1.${ciVersion ?: 0}"
+    }
+
+    val keystorePath = System.getenv("SIGNING_STORE_FILE")
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: "sprachki"
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: System.getenv("SIGNING_STORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
+            // Fester Schlüssel, damit Updates über die installierte App drüber gehen.
+            signingConfig = if (keystorePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -35,6 +51,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
