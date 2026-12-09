@@ -9,22 +9,20 @@ import com.anthropic.models.beta.messages.MessageCreateParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class AnalysisException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
 /**
- * Wertet ein Transkript mit Claude aus: Zusammenfassung, Kernpunkte, Entscheidungen, Aufgaben.
+ * Wertet ein Transkript mit Claude (Anthropic) aus: Zusammenfassung, Kernpunkte, Entscheidungen, Aufgaben.
  * Das Ergebnis ist Markdown, das die App direkt anzeigt.
  */
-class ConversationAnalyzer(
+class ClaudeAnalyzer(
     private val client: AnthropicClient,
     private val model: String = DEFAULT_MODEL,
-) {
+) : Analyzer {
     constructor(apiKey: String, model: String = DEFAULT_MODEL) : this(
         AnthropicOkHttpClient.builder().apiKey(apiKey).build(),
         model,
     )
 
-    suspend fun analyze(transcript: Transcript, context: String? = null): String =
+    override suspend fun analyze(transcript: Transcript, context: String?): String =
         withContext(Dispatchers.IO) {
             val params = buildParams(transcript, context)
             val response = try {
@@ -47,18 +45,11 @@ class ConversationAnalyzer(
         }
 
     internal fun buildParams(transcript: Transcript, context: String?): MessageCreateParams {
-        val userPrompt = buildString {
-            if (!context.isNullOrBlank()) {
-                append("Hinweis zum Gespräch: ").append(context.trim()).append("\n\n")
-            }
-            append("<transkript>\n")
-            append(transcript.toDialog())
-            append("\n</transkript>")
-        }
+        val userPrompt = AnalysisPrompt.userMessage(transcript, context)
         return MessageCreateParams.builder()
             .model(model)
             .maxTokens(16_000L)
-            .system(SYSTEM_PROMPT)
+            .system(AnalysisPrompt.SYSTEM)
             .addUserMessage(userPrompt)
             // Serverseitiger Fallback, falls ein Sicherheitsfilter die Anfrage ablehnt.
             .fallbacksDefault()
@@ -68,25 +59,5 @@ class ConversationAnalyzer(
 
     companion object {
         const val DEFAULT_MODEL = "claude-opus-5-5"
-
-        val SYSTEM_PROMPT = """
-            Du wertest Transkripte von Gesprächen aus, die automatisch per Spracherkennung erstellt wurden.
-            Die Sprecher sind als "Sprecher A", "Sprecher B" usw. gekennzeichnet; die Erkennung kann Fehler enthalten.
-            Wenn aus dem Gespräch hervorgeht, wer ein Sprecher ist, nenne den Namen zusätzlich in Klammern.
-
-            Antworte auf Deutsch in Markdown mit genau diesen Abschnitten:
-            ## Zusammenfassung
-            Drei bis sechs Sätze: worum es ging und was herauskam.
-            ## Kernpunkte
-            Stichpunkte mit den wichtigsten Inhalten.
-            ## Entscheidungen
-            Getroffene Entscheidungen, oder "Keine" wenn es keine gab.
-            ## Aufgaben
-            Aufgaben als "- [ ] Was (Wer, bis wann)", soweit genannt; sonst "Keine".
-            ## Offene Fragen
-            Was ungeklärt blieb, oder "Keine".
-
-            Erfinde nichts, was nicht im Transkript steht.
-        """.trimIndent()
     }
 }

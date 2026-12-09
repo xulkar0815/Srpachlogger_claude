@@ -267,7 +267,7 @@ private fun ConsentDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
                 Text(
                     "Gespräche dürfen nur aufgenommen werden, wenn alle Beteiligten zustimmen. " +
                         "Heimliche Aufnahmen sind in Deutschland strafbar (§ 201 StGB). " +
-                        "Zur Auswertung wird die Aufnahme an AssemblyAI und Anthropic übertragen.",
+                        "Zur Auswertung wird die Aufnahme an AssemblyAI und den gewählten KI-Anbieter übertragen.",
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })

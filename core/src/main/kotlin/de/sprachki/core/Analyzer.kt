@@ -1,0 +1,40 @@
+package de.sprachki.core
+
+/** Austauschbarer KI-Dienst, der ein Transkript auswertet und Markdown zurückgibt. */
+interface Analyzer {
+    suspend fun analyze(transcript: Transcript, context: String? = null): String
+}
+
+class AnalysisException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** Gemeinsamer Prompt für alle KI-Anbieter, damit die Auswertungen gleich aufgebaut sind. */
+object AnalysisPrompt {
+    val SYSTEM = """
+        Du wertest Transkripte von Gesprächen aus, die automatisch per Spracherkennung erstellt wurden.
+        Die Sprecher sind als "Sprecher A", "Sprecher B" usw. gekennzeichnet; die Erkennung kann Fehler enthalten.
+        Wenn aus dem Gespräch hervorgeht, wer ein Sprecher ist, nenne den Namen zusätzlich in Klammern.
+
+        Antworte auf Deutsch in Markdown mit genau diesen Abschnitten:
+        ## Zusammenfassung
+        Drei bis sechs Sätze: worum es ging und was herauskam.
+        ## Kernpunkte
+        Stichpunkte mit den wichtigsten Inhalten.
+        ## Entscheidungen
+        Getroffene Entscheidungen, oder "Keine" wenn es keine gab.
+        ## Aufgaben
+        Aufgaben als "- [ ] Was (Wer, bis wann)", soweit genannt; sonst "Keine".
+        ## Offene Fragen
+        Was ungeklärt blieb, oder "Keine".
+
+        Erfinde nichts, was nicht im Transkript steht.
+    """.trimIndent()
+
+    fun userMessage(transcript: Transcript, context: String?): String = buildString {
+        if (!context.isNullOrBlank()) {
+            append("Hinweis zum Gespräch: ").append(context.trim()).append("\n\n")
+        }
+        append("<transkript>\n")
+        append(transcript.toDialog())
+        append("\n</transkript>")
+    }
+}

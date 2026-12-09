@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -16,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import de.sprachki.app.SprachkiApp
+import de.sprachki.app.settings.AiProvider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,21 +69,61 @@ fun SettingsScreen(app: SprachkiApp, onBack: () -> Unit) {
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = draft.anthropicKey,
-                onValueChange = { draft = draft.copy(anthropicKey = it) },
-                label = { Text("Anthropic API-Schlüssel") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = draft.claudeModel,
-                onValueChange = { draft = draft.copy(claudeModel = it) },
-                label = { Text("Claude-Modell") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Text("KI für die Auswertung", style = MaterialTheme.typography.titleSmall)
+            AiProvider.entries.forEach { provider ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = draft.provider == provider, onClick = { draft = draft.copy(provider = provider) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = draft.provider == provider, onClick = { draft = draft.copy(provider = provider) })
+                    Text(provider.label)
+                }
+            }
+
+            when (draft.provider) {
+                AiProvider.CLAUDE -> {
+                    OutlinedTextField(
+                        value = draft.anthropicKey,
+                        onValueChange = { draft = draft.copy(anthropicKey = it) },
+                        label = { Text("Anthropic API-Schlüssel") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = draft.claudeModel,
+                        onValueChange = { draft = draft.copy(claudeModel = it) },
+                        label = { Text("Claude-Modell") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                AiProvider.GEMINI -> {
+                    OutlinedTextField(
+                        value = draft.geminiKey,
+                        onValueChange = { draft = draft.copy(geminiKey = it) },
+                        label = { Text("Gemini API-Schlüssel (Google AI Studio)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = draft.geminiModel,
+                        onValueChange = { draft = draft.copy(geminiModel = it) },
+                        label = { Text("Gemini-Modell") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Den kostenlosen Schlüssel gibt es unter aistudio.google.com → Get API key. " +
+                            "Der Gratis-Tarif hat ein Tageslimit an Anfragen.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
             SwitchRow(
                 "Transkription in der EU (AssemblyAI EU-Region)",
                 draft.euRegion,

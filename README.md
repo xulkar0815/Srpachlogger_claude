@@ -9,7 +9,7 @@ in der Cloud transkribiert (mit Sprechertrennung) und mit Claude auswertet.
 - Auswahl des Mikrofons: Handy, Kabel/USB-Headset oder Bluetooth (SCO bzw. LE Audio)
 - Einwilligungshinweis vor jeder Aufnahme (§ 201 StGB) und dauerhafte Benachrichtigung während der Aufnahme
 - Transkription über AssemblyAI (Deutsch, Sprecher A/B/…, wahlweise EU-Region)
-- Auswertung über die Claude API: Zusammenfassung, Kernpunkte, Entscheidungen, Aufgaben, offene Fragen
+- Auswertung wahlweise über Claude (Anthropic) oder Gemini (Google, auch mit kostenlosem AI-Studio-Schlüssel): Zusammenfassung, Kernpunkte, Entscheidungen, Aufgaben, offene Fragen
 - Aufnahmen, Transkripte und Auswertungen lokal in einer Room-Datenbank; keine Cloud-Backups
 - API-Schlüssel werden in der App eingetragen und verschlüsselt gespeichert (Android Keystore)
 
@@ -17,7 +17,7 @@ in der Cloud transkribiert (mit Sprechertrennung) und mit Claude auswertet.
 
 | Modul | Inhalt |
 |---|---|
-| `core` | Reines Kotlin: `AssemblyAiTranscriber`, `ConversationAnalyzer` (Claude), Transkript-Modell. Mit Unit-Tests. |
+| `core` | Reines Kotlin: `AssemblyAiTranscriber`, `ClaudeAnalyzer`, `GeminiAnalyzer`, Transkript-Modell. Mit Unit-Tests. |
 | `app` | Android-App (Jetpack Compose): Aufnahme-Service, Datenbank, Hintergrundverarbeitung (WorkManager), Oberfläche |
 
 ## Bauen
@@ -34,11 +34,13 @@ Jeder Push baut außerdem per GitHub Actions eine Debug-APK, die unter „Action
 ## Einrichtung in der App
 
 1. AssemblyAI-Schlüssel anlegen: https://www.assemblyai.com/dashboard
-2. Anthropic-Schlüssel anlegen: https://console.anthropic.com/settings/keys
-3. Beide in der App unter Einstellungen eintragen.
+2. KI-Anbieter wählen und Schlüssel anlegen:
+   - Claude: https://console.anthropic.com/settings/keys
+   - Gemini (Gratis-Tarif möglich): https://aistudio.google.com → „Get API key“
+3. Schlüssel in der App unter Einstellungen eintragen.
 
 ## Datenschutz
 
 Aufnahmen nicht öffentlich gesprochener Worte ohne Einwilligung aller Beteiligten sind in Deutschland strafbar
-(§ 201 StGB). Für die Auswertung werden Audio und Transkript an AssemblyAI und Anthropic übertragen; das ist
+(§ 201 StGB). Für die Auswertung werden Audio und Transkript an AssemblyAI und den gewählten KI-Anbieter (Anthropic oder Google) übertragen; das ist
 eine Verarbeitung personenbezogener Daten nach DSGVO. Die App weist vor jeder Aufnahme darauf hin.

@@ -13,7 +13,6 @@ import androidx.work.workDataOf
 import de.sprachki.app.SprachkiApp
 import de.sprachki.app.data.ProcessingStatus
 import de.sprachki.core.AssemblyAiTranscriber
-import de.sprachki.core.ConversationAnalyzer
 import de.sprachki.core.Transcript
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -29,7 +28,7 @@ class ProcessRecordingWorker(context: Context, params: WorkerParameters) : Corou
         val settings = app.settings.current
 
         if (!settings.isComplete) {
-            repo.setStatus(id, ProcessingStatus.ERROR, "Bitte zuerst beide API-Schlüssel in den Einstellungen eintragen.")
+            repo.setStatus(id, ProcessingStatus.ERROR, "Bitte zuerst die API-Schlüssel in den Einstellungen eintragen.")
             return Result.failure()
         }
 
@@ -44,9 +43,9 @@ class ProcessRecordingWorker(context: Context, params: WorkerParameters) : Corou
                 }
             }
 
-            repo.setStatus(id, ProcessingStatus.ANALYZING, "Claude wertet aus")
-            val analysis = ConversationAnalyzer(settings.anthropicKey, settings.claudeModel)
-                .analyze(Transcript(text = dialog, utterances = emptyList()))
+            repo.setStatus(id, ProcessingStatus.ANALYZING, "${settings.provider.label} wertet aus")
+            val analysis = settings.createAnalyzer()
+                .analyze(Transcript(text = dialog, utterances = emptyList()), null)
 
             repo.update(repo.get(id)!!.copy(analysis = analysis, status = ProcessingStatus.DONE, statusMessage = null))
             Result.success()
