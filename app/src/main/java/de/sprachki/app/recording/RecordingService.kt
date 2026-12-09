@@ -141,14 +141,15 @@ class RecordingService : Service() {
         }
         mr.apply {
             setAudioSource(
-                if (input.isBluetooth) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.MIC,
+                // VOICE_RECOGNITION ist auf Spracherkennung abgestimmt (gleichmäßiger Pegel, keine Klangfilter).
+                if (input.isBluetooth) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION,
             )
             // ADTS-AAC wird von AssemblyAI und Gemini direkt verstanden.
             setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
             setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             setAudioChannels(1)
-            setAudioSamplingRate(if (input.isBluetooth) 16_000 else 44_100)
-            setAudioEncodingBitRate(64_000)
+            setAudioSamplingRate(if (input.isBluetooth) 16_000 else 48_000)
+            setAudioEncodingBitRate(if (input.isBluetooth) 64_000 else 128_000)
             setOutputFile(file.absolutePath)
             if (device != null) setPreferredDevice(device)
             prepare()

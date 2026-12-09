@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
+import de.sprachki.core.AutoGain
 import de.sprachki.core.LiveAnalyzer
 import de.sprachki.core.LiveFindings
 import de.sprachki.core.LiveTranscriptionClient
@@ -29,6 +30,8 @@ data class LiveState(
     val interim: String = "",
     val findings: LiveFindings = LiveFindings(emptyList(), emptyList()),
     val analyzing: Boolean = false,
+    /** Mikrofonpegel 0..1 für die Anzeige. */
+    val level: Float = 0f,
     val error: String? = null,
 ) {
     val transcript: String get() = segments.joinToString("\n")
@@ -57,7 +60,7 @@ class LiveSession(
         _state.value = LiveState(active = true)
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val audioRecord = AudioRecord(
-            if (useVoiceCommunication) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.MIC,
+            if (useVoiceCommunication) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION,
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
@@ -81,9 +84,13 @@ class LiveSession(
         audioRecord.startRecording()
         readJob = scope.launch(Dispatchers.IO) {
             val buffer = ByteArray(CHUNK_BYTES)
+            val gain = AutoGain()
+            var tick = 0
             while (isActive) {
                 val n = audioRecord.read(buffer, 0, buffer.size)
                 if (n <= 0) continue
+                gain.process(buffer, n)
+                if (++tick % 3 == 0) _state.update { it.copy(level = gain.level) }
                 writer?.write(buffer, n)
                 client?.sendPcm(buffer.copyOf(n))
             }
