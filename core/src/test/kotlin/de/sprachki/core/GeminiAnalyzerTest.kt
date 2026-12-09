@@ -53,9 +53,21 @@ class GeminiAnalyzerTest {
     }
 
     @Test
-    fun explainsQuotaErrors() = runTest {
-        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"status":"RESOURCE_EXHAUSTED"}}"""))
-        val e = assertFailsWith<AnalysisException> { analyzer().analyze(transcript, null) }
-        assertTrue(e.message!!.contains("429"))
+    fun fallsBackToLiteModelOnQuotaError() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Quota exceeded","status":"RESOURCE_EXHAUSTED"}}"""))
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}"""))
+
+        assertEquals("ok", analyzer().analyze(transcript, null))
+        server.takeRequest()
+        assertEquals("/v1beta/models/${GeminiAnalyzer.LITE_MODEL}:generateContent", server.takeRequest().path)
+    }
+
+    @Test
+    fun reportsQuotaWhenFallbackIsAlsoLimited() = runTest {
+        repeat(2) {
+            server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Quota exceeded","status":"RESOURCE_EXHAUSTED"}}"""))
+        }
+        val e = assertFailsWith<QuotaExceededException> { analyzer().analyze(transcript, null) }
+        assertTrue(e.message!!.contains("Quota exceeded"), e.message)
     }
 }

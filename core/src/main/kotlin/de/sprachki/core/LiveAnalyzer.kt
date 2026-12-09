@@ -31,7 +31,7 @@ data class LiveFindings(val tasks: List<LiveTask>, val answers: List<LiveAnswer>
  */
 class LiveAnalyzer(
     private val apiKey: String,
-    private val model: String = GeminiAnalyzer.DEFAULT_MODEL,
+    private val model: String = GeminiAnalyzer.LITE_MODEL,
     baseUrl: String = GeminiAnalyzer.BASE_URL,
     private val http: OkHttpClient = defaultClient(),
 ) {
@@ -45,9 +45,9 @@ class LiveAnalyzer(
             .build()
         val body = http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
+            if (response.code == 429) throw QuotaExceededException(GeminiAnalyzer.quotaMessage(text))
             if (!response.isSuccessful) {
-                val hint = if (response.code == 429) " (Gratis-Kontingent erschöpft?)" else ""
-                throw AnalysisException("Live-Auswertung fehlgeschlagen (HTTP ${response.code})$hint")
+                throw AnalysisException("Live-Auswertung fehlgeschlagen (HTTP ${response.code})")
             }
             text
         }

@@ -48,7 +48,13 @@ class GeminiTranscriber(
             try {
                 waitUntilActive(file)
                 onStatus("Gemini transkribiert")
-                val body = post("$baseUrl/v1beta/models/$model:generateContent", buildRequest(file).toString())
+                val request = buildRequest(file).toString()
+                val body = try {
+                    post("$baseUrl/v1beta/models/$model:generateContent", request)
+                } catch (e: QuotaExceededException) {
+                    if (model == GeminiAnalyzer.LITE_MODEL) throw e
+                    post("$baseUrl/v1beta/models/${GeminiAnalyzer.LITE_MODEL}:generateContent", request)
+                }
                 parseTranscript(body)
             } finally {
                 runCatching { delete(file.name) }
@@ -200,10 +206,12 @@ class GeminiTranscriber(
         text
     }
 
-    private fun error(step: String, code: Int, body: String?): TranscriptionException {
-        val hint = if (code == 429) " (Kontingent des Gratis-Tarifs erschöpft? Später erneut versuchen.)" else ""
-        return TranscriptionException("Gemini $step fehlgeschlagen (HTTP $code)$hint: ${body.orEmpty().take(300)}")
-    }
+    private fun error(step: String, code: Int, body: String?): Exception =
+        if (code == 429) {
+            QuotaExceededException(GeminiAnalyzer.quotaMessage(body.orEmpty()))
+        } else {
+            TranscriptionException("Gemini $step fehlgeschlagen (HTTP $code): ${body.orEmpty().take(300)}")
+        }
 
     companion object {
         private const val MAX_POLLS = 90

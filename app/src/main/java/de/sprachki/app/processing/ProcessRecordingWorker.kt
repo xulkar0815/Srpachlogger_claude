@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.sprachki.app.SprachkiApp
 import de.sprachki.app.data.ProcessingStatus
+import de.sprachki.core.QuotaExceededException
 import de.sprachki.core.Transcript
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,14 @@ class ProcessRecordingWorker(context: Context, params: WorkerParameters) : Corou
 
             repo.update(repo.get(id)!!.copy(analysis = analysis, status = ProcessingStatus.DONE, statusMessage = null))
             Result.success()
+        } catch (e: QuotaExceededException) {
+            if (runAttemptCount >= MAX_QUOTA_RETRIES) {
+                repo.setStatus(id, ProcessingStatus.ERROR, "${e.message}. Bitte später „Neu auswerten“ tippen.")
+                Result.failure()
+            } else {
+                repo.setStatus(id, ProcessingStatus.QUEUED, "${e.message}. Neuer Versuch folgt automatisch.")
+                Result.retry()
+            }
         } catch (e: Exception) {
             repo.setStatus(id, ProcessingStatus.ERROR, e.message ?: e.javaClass.simpleName)
             Result.failure()
@@ -56,13 +65,15 @@ class ProcessRecordingWorker(context: Context, params: WorkerParameters) : Corou
 
     companion object {
         private const val KEY_ID = "recording_id"
+        private const val MAX_QUOTA_RETRIES = 6
 
         suspend fun enqueue(app: SprachkiApp, recordingId: Long) {
             app.repository.setStatus(recordingId, ProcessingStatus.QUEUED, "Wartet auf Netzwerk")
             val request = OneTimeWorkRequestBuilder<ProcessRecordingWorker>()
                 .setInputData(workDataOf(KEY_ID to recordingId))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                // Bei Google-Limits nicht sofort erneut anfragen: 15 min, 30 min, 1 h, …
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(app)
                 .enqueueUniqueWork("process_$recordingId", ExistingWorkPolicy.REPLACE, request)

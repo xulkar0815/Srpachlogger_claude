@@ -18,6 +18,7 @@ import de.sprachki.app.MainActivity
 import de.sprachki.app.SprachkiApp
 import de.sprachki.app.data.Recording
 import de.sprachki.app.processing.ProcessRecordingWorker
+import de.sprachki.core.GeminiAnalyzer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -90,7 +91,7 @@ class RecordingService : Service() {
                     liveSession = LiveSession(
                         scope = scope,
                         geminiKey = settings.geminiKey,
-                        analysisModel = settings.geminiModel,
+                        analysisModel = GeminiAnalyzer.LITE_MODEL,
                         output = file,
                         useVoiceCommunication = selected.isBluetooth,
                         device = device,

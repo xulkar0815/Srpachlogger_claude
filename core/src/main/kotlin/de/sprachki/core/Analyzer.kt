@@ -7,6 +7,9 @@ interface Analyzer {
 
 class AnalysisException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/** Der Anbieter hat wegen Kontingent/Rate-Limit abgelehnt (HTTP 429). Später erneut versuchen. */
+class QuotaExceededException(message: String) : Exception(message)
+
 /** Gemeinsamer Prompt für alle KI-Anbieter, damit die Auswertungen gleich aufgebaut sind. */
 object AnalysisPrompt {
     val SYSTEM = """

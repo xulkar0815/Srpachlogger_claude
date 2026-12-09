@@ -27,6 +27,8 @@ import java.util.concurrent.TimeUnit
 class GeminiAnalyzer(
     private val apiKey: String,
     private val model: String = DEFAULT_MODEL,
+    /** Wird bei HTTP 429 einmal versucht; das leichtere Modell hat im Gratis-Tarif höhere Limits. */
+    private val fallbackModel: String? = LITE_MODEL,
     baseUrl: String = BASE_URL,
     private val http: OkHttpClient = defaultClient(),
 ) : Analyzer {
@@ -36,6 +38,15 @@ class GeminiAnalyzer(
     override suspend fun analyze(transcript: Transcript, context: String?): String =
         withContext(Dispatchers.IO) {
             require(apiKey.isNotBlank()) { "Gemini-Schlüssel fehlt" }
+            try {
+                call(model, transcript, context)
+            } catch (e: QuotaExceededException) {
+                if (fallbackModel == null || fallbackModel == model) throw e
+                call(fallbackModel, transcript, context)
+            }
+        }
+
+    private fun call(model: String, transcript: Transcript, context: String?): String {
             val request = Request.Builder()
                 .url("$baseUrl/v1beta/models/$model:generateContent")
                 .header("x-goog-api-key", apiKey)
@@ -43,14 +54,14 @@ class GeminiAnalyzer(
                 .build()
             val body = http.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
+                if (response.code == 429) throw QuotaExceededException(quotaMessage(text))
                 if (!response.isSuccessful) {
-                    val hint = if (response.code == 429) " (Kontingent des Gratis-Tarifs erschöpft? Später erneut versuchen.)" else ""
-                    throw AnalysisException("Gemini API Fehler (HTTP ${response.code})$hint: ${text.take(300)}")
+                    throw AnalysisException("Gemini API Fehler (HTTP ${response.code}): ${text.take(300)}")
                 }
                 text
             }
-            parseResponse(body)
-        }
+            return parseResponse(body)
+    }
 
     internal fun buildBody(transcript: Transcript, context: String?): JsonObject = buildJsonObject {
         putJsonObject("systemInstruction") {
@@ -88,6 +99,14 @@ class GeminiAnalyzer(
     companion object {
         /** Alias, der immer auf das aktuelle Flash-Modell zeigt. */
         const val DEFAULT_MODEL = "gemini-flash-latest"
+
+        /** Leichteres Modell mit großzügigeren Gratis-Limits. */
+        const val LITE_MODEL = "gemini-flash-lite-latest"
+
+        internal fun quotaMessage(body: String): String {
+            val detail = Regex("\"message\"\\s*:\\s*\"([^\"]{0,200})").find(body)?.groupValues?.get(1)
+            return "Google-Limit des Gratis-Tarifs erreicht" + (detail?.let { ": $it" } ?: "")
+        }
         const val BASE_URL = "https://generativelanguage.googleapis.com"
 
         private val json = Json { ignoreUnknownKeys = true }

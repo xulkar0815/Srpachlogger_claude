@@ -11,6 +11,7 @@ import de.sprachki.core.LiveAnalyzer
 import de.sprachki.core.LiveFindings
 import de.sprachki.core.LiveTranscriptionClient
 import de.sprachki.core.LiveTranscriptionListener
+import de.sprachki.core.QuotaExceededException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,12 +101,13 @@ class LiveSession(
 
     private suspend fun analysisLoop() {
         val analyzer = LiveAnalyzer(geminiKey, analysisModel)
-        var analyzedSegments = 0
+        var analyzedChars = 0
         while (scope.isActive) {
             delay(ANALYSIS_INTERVAL_MS)
             val current = _state.value
-            if (current.segments.size == analyzedSegments) continue
-            analyzedSegments = current.segments.size
+            // Nur auswerten, wenn genug Neues gesagt wurde – spart Anfragen im Gratis-Tarif.
+            if (current.transcript.length - analyzedChars < MIN_NEW_CHARS) continue
+            analyzedChars = current.transcript.length
             _state.update { it.copy(analyzing = true) }
             try {
                 val new = analyzer.update(current.transcript, current.findings)
@@ -115,6 +117,11 @@ class LiveSession(
                         new.answers.filter { a -> it.findings.answers.none { k -> k.question.equals(a.question, true) } }
                     it.copy(findings = LiveFindings(tasks, answers), analyzing = false)
                 }
+            } catch (e: QuotaExceededException) {
+                _state.update {
+                    it.copy(analyzing = false, error = "Google-Limit erreicht, Live-Auswertung pausiert. Das Transkript läuft weiter.")
+                }
+                return
             } catch (e: Exception) {
                 Log.w(TAG, "Live-Auswertung fehlgeschlagen", e)
                 _state.update { it.copy(analyzing = false, error = e.message) }
@@ -143,7 +150,8 @@ class LiveSession(
         private const val TAG = "LiveSession"
         const val SAMPLE_RATE = 16_000
         private const val CHUNK_BYTES = SAMPLE_RATE * 2 / 10 // 100 ms
-        private const val ANALYSIS_INTERVAL_MS = 45_000L
+        private const val ANALYSIS_INTERVAL_MS = 90_000L
+        private const val MIN_NEW_CHARS = 150
 
         private val _state = MutableStateFlow(LiveState())
         val state: StateFlow<LiveState> = _state.asStateFlow()
