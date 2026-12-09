@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -56,6 +57,7 @@ import de.sprachki.app.SprachkiApp
 import de.sprachki.app.data.Recording
 import de.sprachki.app.recording.AudioInput
 import de.sprachki.app.recording.AudioInputs
+import de.sprachki.app.recording.LiveSession
 import de.sprachki.app.recording.RecorderState
 import de.sprachki.app.recording.RecordingService
 import kotlinx.coroutines.delay
@@ -71,6 +73,7 @@ fun HomeScreen(app: SprachkiApp, onOpenRecording: (Long) -> Unit, onOpenSettings
     val recordings by app.repository.observeAll().collectAsState(initial = emptyList())
     val recorderState by RecordingService.state.collectAsState()
     val settings by app.settings.settings.collectAsState()
+    val liveState by LiveSession.state.collectAsState()
 
     var inputs by remember { mutableStateOf(AudioInputs.list(context)) }
     var selected by remember { mutableStateOf(AudioInputs.PHONE) }
@@ -129,6 +132,28 @@ fun HomeScreen(app: SprachkiApp, onOpenRecording: (Long) -> Unit, onOpenSettings
                 onRecord = ::onRecordPressed,
                 onStop = { RecordingService.stop(context) },
             )
+
+            if (liveState.active) {
+                LivePanel(liveState, Modifier.fillMaxSize())
+                return@Column
+            }
+
+            if (settings.liveAvailable) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Live-Auswertung", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Transkript, Aufträge und Antworten schon während des Gesprächs",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    Switch(
+                        checked = settings.liveMode,
+                        enabled = recorderState !is RecorderState.Recording,
+                        onCheckedChange = { app.settings.save(settings.copy(liveMode = it)) },
+                    )
+                }
+            }
 
             Spacer(Modifier.height(16.dp))
             Text("Aufnahmen", style = MaterialTheme.typography.titleMedium)

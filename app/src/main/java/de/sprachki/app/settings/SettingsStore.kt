@@ -35,7 +35,11 @@ data class Settings(
     val geminiModel: String = GeminiAnalyzer.DEFAULT_MODEL,
     val euRegion: Boolean = true,
     val autoProcess: Boolean = true,
+    val liveMode: Boolean = false,
 ) {
+    /** Live-Modus braucht einen Gemini-Schlüssel. */
+    val liveAvailable: Boolean get() = geminiKey.isNotBlank()
+
     private val providerKey: String
         get() = when (provider) {
             AiProvider.CLAUDE -> anthropicKey
@@ -88,6 +92,7 @@ class SettingsStore(context: Context) {
             putString(KEY_MODEL, settings.claudeModel.trim())
             putString(KEY_PROVIDER, settings.provider.name)
             putString(KEY_TRANSCRIPTION, settings.transcriptionProvider.name)
+            putBoolean(KEY_LIVE, settings.liveMode)
             putString(KEY_GEMINI, settings.geminiKey.trim())
             putString(KEY_GEMINI_MODEL, settings.geminiModel.trim())
         }
@@ -101,6 +106,7 @@ class SettingsStore(context: Context) {
         autoProcess = prefs.getBoolean(KEY_AUTO, true),
         claudeModel = prefs.getString(KEY_MODEL, null)?.takeIf { it.isNotBlank() }
             ?: ClaudeAnalyzer.DEFAULT_MODEL,
+        liveMode = prefs.getBoolean(KEY_LIVE, false),
         transcriptionProvider = prefs.getString(KEY_TRANSCRIPTION, null)
             ?.let { name -> TranscriptionProvider.entries.firstOrNull { it.name == name } }
             ?: TranscriptionProvider.ASSEMBLYAI,
@@ -120,6 +126,7 @@ class SettingsStore(context: Context) {
         const val KEY_MODEL = "claude_model"
         const val KEY_PROVIDER = "ai_provider"
         const val KEY_TRANSCRIPTION = "transcription_provider"
+        const val KEY_LIVE = "live_mode"
         const val KEY_GEMINI = "gemini_key"
         const val KEY_GEMINI_MODEL = "gemini_model"
     }

@@ -46,6 +46,7 @@ class RecordingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var recorder: MediaRecorder? = null
+    private var liveSession: LiveSession? = null
     private var outputFile: File? = null
     private var input: AudioInput = AudioInputs.PHONE
     private var startedAt: Long = 0
@@ -70,7 +71,7 @@ class RecordingService : Service() {
     }
 
     private fun start(selected: AudioInput) {
-        if (recorder != null) return
+        if (recorder != null || liveSession != null) return
         input = selected
         ServiceCompat.startForeground(
             this,
@@ -82,7 +83,21 @@ class RecordingService : Service() {
             try {
                 val device = AudioInputs.find(this@RecordingService, selected.deviceId)
                 if (selected.isBluetooth && device != null) routeToBluetooth(device)
-                startRecorder(device)
+                val settings = app.settings.current
+                if (settings.liveMode && settings.liveAvailable) {
+                    val file = File(app.repository.recordingsDir, "aufnahme_${fileStamp()}.wav")
+                    outputFile = file
+                    liveSession = LiveSession(
+                        scope = scope,
+                        geminiKey = settings.geminiKey,
+                        analysisModel = settings.geminiModel,
+                        output = file,
+                        useVoiceCommunication = selected.isBluetooth,
+                        device = device,
+                    ).also { it.start() }
+                } else {
+                    startRecorder(device)
+                }
                 startedAt = System.currentTimeMillis()
                 startedElapsed = SystemClock.elapsedRealtime()
                 _state.value = RecorderState.Recording(startedElapsed, selected.label)
@@ -146,22 +161,31 @@ class RecordingService : Service() {
     private fun stop() {
         val file = outputFile
         val durationMs = SystemClock.elapsedRealtime() - startedElapsed
-        val ok = try {
-            recorder?.stop()
-            true
-        } catch (e: RuntimeException) {
-            // stop() wirft, wenn keine Daten aufgenommen wurden (z. B. sofort gestoppt).
-            Log.w(TAG, "Aufnahme ohne Daten beendet", e)
-            false
-        }
-        releaseRecorder()
-        resetAudioRouting()
+        val live = liveSession
+        liveSession = null
+        val recordedAt = startedAt
+        val label = input.label
 
-        if (file != null) {
-            if (ok && file.length() > 0) {
-                val recordedAt = startedAt
-                val label = input.label
-                scope.launch(Dispatchers.IO) {
+        scope.launch {
+            var liveNotes: String? = null
+            val ok = if (live != null) {
+                liveNotes = live.stop()
+                true
+            } else {
+                try {
+                    recorder?.stop()
+                    true
+                } catch (e: RuntimeException) {
+                    // stop() wirft, wenn keine Daten aufgenommen wurden (z. B. sofort gestoppt).
+                    Log.w(TAG, "Aufnahme ohne Daten beendet", e)
+                    false
+                }
+            }
+            releaseRecorder()
+            resetAudioRouting()
+
+            if (file != null && ok && file.length() > MIN_FILE_BYTES) {
+                launch(Dispatchers.IO) {
                     val id = app.repository.insert(
                         Recording(
                             title = "Gespräch vom ${titleFormat.format(Date(recordedAt))}",
@@ -169,6 +193,7 @@ class RecordingService : Service() {
                             createdAt = recordedAt,
                             durationMs = durationMs,
                             inputLabel = label,
+                            liveNotes = liveNotes,
                         ),
                     )
                     if (app.settings.current.autoProcess && app.settings.current.isComplete) {
@@ -176,12 +201,11 @@ class RecordingService : Service() {
                     }
                     finish()
                 }
-                return
             } else {
-                file.delete()
+                file?.delete()
+                finish()
             }
         }
-        finish()
     }
 
     private fun finish() {
@@ -232,7 +256,7 @@ class RecordingService : Service() {
             .build()
 
     override fun onDestroy() {
-        if (recorder != null) {
+        if (recorder != null || liveSession != null) {
             releaseRecorder()
             resetAudioRouting()
             _state.value = RecorderState.Idle
@@ -251,6 +275,7 @@ class RecordingService : Service() {
         private const val EXTRA_BLUETOOTH = "bluetooth"
         private const val NO_DEVICE = Int.MIN_VALUE
         private const val BLUETOOTH_SETTLE_MS = 1_500L
+        private const val MIN_FILE_BYTES = 1_000L
 
         private val titleFormat = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.GERMANY)
         private fun fileStamp() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

@@ -5,6 +5,8 @@ in der Cloud transkribiert (mit Sprechertrennung) und mit Claude auswertet.
 
 ## Funktionen (Stand Grundgerüst)
 
+- **Live-Modus** (mit Gemini-Schlüssel): Transkript läuft mit, Aufträge und Antworten auf Fragen erscheinen alle ~45 s
+  während des Gesprächs (Gemini Live-Transkription, Sitzungswechsel alle 9 Minuten automatisch; Aufnahme dann als WAV)
 - Aufnahme als AAC über einen Foreground-Service, läuft auch bei ausgeschaltetem Bildschirm weiter
 - Auswahl des Mikrofons: Handy, Kabel/USB-Headset oder Bluetooth (SCO bzw. LE Audio)
 - Einwilligungshinweis vor jeder Aufnahme (§ 201 StGB) und dauerhafte Benachrichtigung während der Aufnahme

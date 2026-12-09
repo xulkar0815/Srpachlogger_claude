@@ -12,6 +12,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 
@@ -29,6 +31,8 @@ data class Recording(
     val statusMessage: String? = null,
     val transcript: String? = null,
     val analysis: String? = null,
+    /** Ergebnis der Live-Auswertung während des Gesprächs (Markdown). */
+    val liveNotes: String? = null,
 )
 
 class Converters {
@@ -63,14 +67,22 @@ interface RecordingDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Recording::class], version = 1, exportSchema = false)
+@Database(entities = [Recording::class], version = 2, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "sprachki.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "sprachki.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recordings ADD COLUMN liveNotes TEXT")
+            }
+        }
     }
 }
 
