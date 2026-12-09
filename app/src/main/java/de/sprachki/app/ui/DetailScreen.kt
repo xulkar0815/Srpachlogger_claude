@@ -117,12 +117,12 @@ fun DetailScreen(app: SprachkiApp, recordingId: Long, onBack: () -> Unit, onOpen
             rec.liveNotes?.let {
                 HorizontalDivider()
                 Text("Live während des Gesprächs", style = MaterialTheme.typography.titleMedium)
-                SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                SelectionContainer { MarkdownText(it) }
             }
             rec.analysis?.let {
                 HorizontalDivider()
                 Text("Auswertung", style = MaterialTheme.typography.titleMedium)
-                SelectionContainer { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                SelectionContainer { MarkdownText(it) }
             }
             rec.transcript?.let {
                 HorizontalDivider()

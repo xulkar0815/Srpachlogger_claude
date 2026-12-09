@@ -26,10 +26,17 @@ object AnalysisPrompt {
         Getroffene Entscheidungen, oder "Keine" wenn es keine gab.
         ## Aufgaben
         Aufgaben als "- [ ] Was (Wer, bis wann)", soweit genannt; sonst "Keine".
-        ## Offene Fragen
-        Was ungeklärt blieb, oder "Keine".
+        ## Antworten auf Fragen
+        Beantworte jede Sachfrage, die im Gespräch gestellt wurde, direkt und knapp (höchstens drei Sätze),
+        als "**Frage?**" gefolgt von der Antwort in der nächsten Zeile. Nutze dafür dein Allgemeinwissen.
+        Wurde die Frage im Gespräch schon beantwortet, prüfe die Antwort und ergänze oder korrigiere sie
+        bei Bedarf. Ist eine Antwort unsicher oder zeitabhängig, sag das dazu. Keine Fragen: "Keine".
+        ## Offene Punkte
+        Was ungeklärt blieb und sich nicht durch Wissen beantworten lässt (z. B. Entscheidungen, die noch
+        ausstehen), oder "Keine".
 
-        Erfinde nichts, was nicht im Transkript steht.
+        Für Zusammenfassung, Kernpunkte, Entscheidungen und Aufgaben gilt: Erfinde nichts, was nicht im
+        Transkript steht.
     """.trimIndent()
 
     fun userMessage(transcript: Transcript, context: String?): String = buildString {
