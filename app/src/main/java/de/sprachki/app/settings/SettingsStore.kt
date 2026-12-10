@@ -34,7 +34,6 @@ data class Settings(
     val geminiKey: String = "",
     val geminiModel: String = GeminiAnalyzer.DEFAULT_MODEL,
     val euRegion: Boolean = true,
-    val autoProcess: Boolean = true,
     val liveMode: Boolean = false,
 ) {
     /** Live-Modus braucht einen Gemini-Schlüssel. */
@@ -88,7 +87,6 @@ class SettingsStore(context: Context) {
             putString(KEY_ASSEMBLY, settings.assemblyAiKey.trim())
             putString(KEY_ANTHROPIC, settings.anthropicKey.trim())
             putBoolean(KEY_EU, settings.euRegion)
-            putBoolean(KEY_AUTO, settings.autoProcess)
             putString(KEY_MODEL, settings.claudeModel.trim())
             putString(KEY_PROVIDER, settings.provider.name)
             putString(KEY_TRANSCRIPTION, settings.transcriptionProvider.name)
@@ -103,7 +101,6 @@ class SettingsStore(context: Context) {
         assemblyAiKey = prefs.getString(KEY_ASSEMBLY, "").orEmpty(),
         anthropicKey = prefs.getString(KEY_ANTHROPIC, "").orEmpty(),
         euRegion = prefs.getBoolean(KEY_EU, true),
-        autoProcess = prefs.getBoolean(KEY_AUTO, true),
         claudeModel = prefs.getString(KEY_MODEL, null)?.takeIf { it.isNotBlank() }
             ?: ClaudeAnalyzer.DEFAULT_MODEL,
         liveMode = prefs.getBoolean(KEY_LIVE, false),
@@ -122,7 +119,6 @@ class SettingsStore(context: Context) {
         const val KEY_ASSEMBLY = "assemblyai_key"
         const val KEY_ANTHROPIC = "anthropic_key"
         const val KEY_EU = "eu_region"
-        const val KEY_AUTO = "auto_process"
         const val KEY_MODEL = "claude_model"
         const val KEY_PROVIDER = "ai_provider"
         const val KEY_TRANSCRIPTION = "transcription_provider"

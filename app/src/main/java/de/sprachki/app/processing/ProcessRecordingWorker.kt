@@ -78,5 +78,13 @@ class ProcessRecordingWorker(context: Context, params: WorkerParameters) : Corou
             WorkManager.getInstance(app)
                 .enqueueUniqueWork("process_$recordingId", ExistingWorkPolicy.REPLACE, request)
         }
+
+        /** Bricht eine wartende oder laufende Verarbeitung ab. */
+        suspend fun cancel(app: SprachkiApp, recordingId: Long) {
+            WorkManager.getInstance(app).cancelUniqueWork("process_$recordingId")
+            val rec = app.repository.get(recordingId) ?: return
+            val status = if (rec.analysis != null) ProcessingStatus.DONE else ProcessingStatus.RECORDED
+            app.repository.setStatus(recordingId, status, if (rec.analysis == null) "Abgebrochen" else null)
+        }
     }
 }

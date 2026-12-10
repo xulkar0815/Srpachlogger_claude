@@ -17,7 +17,6 @@ import androidx.core.app.ServiceCompat
 import de.sprachki.app.MainActivity
 import de.sprachki.app.SprachkiApp
 import de.sprachki.app.data.Recording
-import de.sprachki.app.processing.ProcessRecordingWorker
 import de.sprachki.core.GeminiAnalyzer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -198,9 +197,7 @@ class RecordingService : Service() {
                             liveNotes = liveNotes,
                         ),
                     )
-                    if (app.settings.current.autoProcess && app.settings.current.isComplete) {
-                        ProcessRecordingWorker.enqueue(app, id)
-                    }
+                    // Transkription und Auswertung startet der Nutzer selbst (Liste oder Detailansicht).
                     finish()
                 }
             } else {

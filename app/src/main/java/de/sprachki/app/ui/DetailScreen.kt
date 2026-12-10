@@ -100,18 +100,34 @@ fun DetailScreen(app: SprachkiApp, recordingId: Long, onBack: () -> Unit, onOpen
                     playing = p.isPlaying
                 }) { Text(if (playing) "Pause" else "Abspielen") }
 
-                Button(
-                    onClick = {
+                val busy = rec.status in setOf(ProcessingStatus.QUEUED, ProcessingStatus.TRANSCRIBING, ProcessingStatus.ANALYZING)
+                if (busy) {
+                    OutlinedButton(onClick = { scope.launch { ProcessRecordingWorker.cancel(app, rec.id) } }) {
+                        Text("Abbrechen")
+                    }
+                } else {
+                    Button(onClick = {
                         if (settings.isComplete) {
                             scope.launch { ProcessRecordingWorker.enqueue(app, rec.id) }
                         } else {
                             onOpenSettings()
                         }
-                    },
-                    enabled = rec.status !in setOf(ProcessingStatus.QUEUED, ProcessingStatus.TRANSCRIBING, ProcessingStatus.ANALYZING),
-                ) {
-                    Text(if (rec.analysis == null) "Auswerten" else "Neu auswerten")
+                    }) {
+                        Text(
+                            when {
+                                rec.transcript == null -> "Transkribieren & auswerten"
+                                rec.analysis == null -> "Auswerten"
+                                else -> "Neu auswerten"
+                            },
+                        )
+                    }
                 }
+            }
+            if (rec.transcript == null && rec.status == ProcessingStatus.RECORDED) {
+                Text(
+                    "Noch nicht transkribiert. Die Aufnahme wird erst übertragen, wenn du auf „Transkribieren & auswerten“ tippst.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
 
             rec.liveNotes?.let {
