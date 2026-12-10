@@ -139,11 +139,6 @@ fun SettingsScreen(app: SprachkiApp, onBack: () -> Unit) {
                 )
             }
 
-            SwitchRow(
-                "Nach jeder Aufnahme automatisch auswerten",
-                draft.autoProcess,
-            ) { draft = draft.copy(autoProcess = it) }
-
             UpdateBanner()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("App-Version ${BuildConfig.VERSION_NAME}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

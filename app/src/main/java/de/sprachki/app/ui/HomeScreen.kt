@@ -39,6 +39,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import kotlinx.coroutines.launch
+import de.sprachki.app.processing.ProcessRecordingWorker
+import de.sprachki.app.data.ProcessingStatus
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +80,7 @@ fun HomeScreen(app: SprachkiApp, onOpenRecording: (Long) -> Unit, onOpenSettings
     val recorderState by RecordingService.state.collectAsState()
     val settings by app.settings.settings.collectAsState()
     val liveState by LiveSession.state.collectAsState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { Updater.check() }
 
@@ -168,7 +174,17 @@ fun HomeScreen(app: SprachkiApp, onOpenRecording: (Long) -> Unit, onOpenSettings
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(recordings, key = { it.id }) { rec ->
-                    RecordingRow(rec) { onOpenRecording(rec.id) }
+                    RecordingRow(
+                        rec,
+                        onClick = { onOpenRecording(rec.id) },
+                        onProcess = {
+                            if (settings.isComplete) {
+                                scope.launch { ProcessRecordingWorker.enqueue(app, rec.id) }
+                            } else {
+                                onOpenSettings()
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -270,7 +286,7 @@ private fun RecorderPanel(
 }
 
 @Composable
-private fun RecordingRow(rec: Recording, onClick: () -> Unit) {
+private fun RecordingRow(rec: Recording, onClick: () -> Unit, onProcess: () -> Unit) {
     val date = remember(rec.createdAt) {
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(rec.createdAt))
     }
@@ -281,6 +297,11 @@ private fun RecordingRow(rec: Recording, onClick: () -> Unit) {
                 Text(date, style = MaterialTheme.typography.bodySmall)
                 Text(formatDuration(rec.durationMs), style = MaterialTheme.typography.bodySmall)
                 Text(rec.status.label(), style = MaterialTheme.typography.bodySmall)
+            }
+            if (rec.transcript == null && rec.status in setOf(ProcessingStatus.RECORDED, ProcessingStatus.ERROR)) {
+                TextButton(onClick = onProcess, contentPadding = PaddingValues(0.dp)) {
+                    Text("Transkribieren & auswerten")
+                }
             }
         }
     }
